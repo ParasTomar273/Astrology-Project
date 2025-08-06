@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <title>Numerology Analysis</title>
+
+    <!-- Link your CSS -->
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+
+    <style>
+        /* Override some styles to fit the day/night split */
+
+        body, html {
+            height: 100%;
+            margin: 0;
+            overflow-x: hidden;
+            font-family: Arial, sans-serif;
+            background: transparent; /* handled by container */
+        }
+
+        /* Container for the day/night split */
+        .container {
+            display: flex;
+            height: 100vh;
+            width: 100vw;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Hide the original fade line */
+        .container::before {
+            content: none;
+        }
+
+        /* Solar system vertical line container */
+        .solar-system {
+            position: absolute;
+            top: 0;
+            bottom: 0;
+            left: 50%;
+            width: 60px;
+            transform: translateX(-50%);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: space-evenly;
+            z-index: 15;
+            pointer-events: none;
+        }
+
+        /* Vertical line connecting planets */
+        .solar-system::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            bottom: 10px;
+            left: 50%;
+            width: 4px;
+            background: linear-gradient(to bottom, #ffde59, #ffae42, #ffde59);
+            border-radius: 2px;
+            transform: translateX(-50%);
+            filter: drop-shadow(0 0 5px #ffde59);
+            z-index: 10;
+        }
+
+        /* Sun and planets common styles */
+        .planet {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            box-shadow: 0 0 10px rgba(255, 255, 255, 0.8);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+            pointer-events: auto;
+            cursor: default;
+        }
+
+        /* Glow and scale on hover */
+        .planet:hover {
+            transform: scale(1.3);
+            box-shadow: 0 0 20px 5px #fffacd;
+        }
+
+        /* Individual planet colors and sizes, roughly scaled */
+        .sun {
+            background: radial-gradient(circle at center, #fff100, #fbb034);
+            width: 40px;
+            height: 40px;
+            box-shadow: 0 0 20px 8px #fff100;
+        }
+
+        .mercury {
+            background: radial-gradient(circle at center, #a9a9a9, #707070);
+        }
+
+        .venus {
+            background: radial-gradient(circle at center, #f7e7a6, #d8c568);
+        }
+
+        .earth {
+            background: radial-gradient(circle at center, #4a90e2, #134e96);
+        }
+
+        .mars {
+            background: radial-gradient(circle at center, #d94f33, #8b2e1e);
+        }
+
+        .jupiter {
+            background: radial-gradient(circle at center, #d2b48c, #a67c4a);
+            width: 34px;
+            height: 34px;
+        }
+
+        .saturn {
+            background: radial-gradient(circle at center, #f4e2b4, #c4a76a);
+            width: 32px;
+            height: 32px;
+            position: relative;
+        }
+
+        /* Saturn ring */
+        .saturn::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: 60px;
+            height: 12px;
+            border: 3px solid #c4a76a;
+            border-radius: 50%;
+            transform: translate(-50%, -50%) rotate(20deg);
+            box-shadow: 0 0 10px #c4a76a88;
+            pointer-events: none;
+        }
+
+        .uranus {
+            background: radial-gradient(circle at center, #9fe2f0, #52a4a9);
+            width: 30px;
+            height: 30px;
+        }
+
+        .neptune {
+            background: radial-gradient(circle at center, #3b4cca, #1b1e60);
+            width: 30px;
+            height: 30px;
+        }
+
+        /* Left side (day) */
+        .left {
+            flex: 1;
+            background: linear-gradient(135deg, #ffe47a 0%, #a6d0ff 100%);
+            padding: 40px 30px;
+            color: #3a3a3a;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset -15px 0 30px -10px rgba(255, 230, 140, 0.6);
+        }
+
+        /* Right side (night) */
+        .right {
+            flex: 1;
+            background: linear-gradient(225deg, #2e2c4b 0%, #5e5c8a 100%);
+            padding: 40px 30px;
+            color: #d3d3e7;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            box-shadow: inset 15px 0 30px -10px rgba(45, 48, 97, 0.7);
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Stars container inside right side */
+        #stars {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            pointer-events: none;
+            z-index: 0;
+            overflow: visible;
+        }
+
+        /* Content area on both sides */
+        .content {
+            position: relative;
+            z-index: 1; /* above stars */
+            max-width: 700px;
+            width: 100%;
+        }
+
+        h1 {
+            text-align: center;
+            margin-bottom: 20px;
+            font-weight: 700;
+            font-size: 2.5rem;
+            text-shadow: 0 0 5px rgba(0,0,0,0.1);
+        }
+
+        label {
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        input[type="number"] {
+            width: 100%;
+            padding: 10px 15px;
+            margin-top: 6px;
+            margin-bottom: 18px;
+            border-radius: 20px;
+            border: 1.5px solid #ccc;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        input[type="text"]:focus,
+        input[type="number"]:focus {
+            outline: none;
+            border-color: #ffd54f;
+            box-shadow: 0 0 10px #ffe47a88;
+        }
+
+        button {
+            background-color: #ffd54f;
+            border: none;
+            padding: 12px 30px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 1.1rem;
+            box-shadow: 0 5px 15px #ffd54f88;
+            transition: background-color 0.3s ease;
+            width: 100%;
+        }
+
+        button:hover {
+            background-color: #ffea90;
+            box-shadow: 0 7px 20px #fff59daa;
+        }
+
+        .error {
+            color: #ff5555;
+            text-align: center;
+            margin-bottom: 15px;
+            font-weight: 700;
+        }
+
+        .result-section {
+            background-color: rgba(255, 255, 255, 0.85);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+            color: #2e2e2e;
+            box-shadow: 0 0 10px rgba(0,0,0,0.1);
+            max-height: 55vh;
+            overflow-y: auto;
+        }
+
+        h2, h3 {
+            margin-bottom: 12px;
+            text-align: center;
+        }
+
+        ul {
+            list-style: none;
+            padding-left: 0;
+            margin-bottom: 15px;
+        }
+
+        ul li {
+            margin-bottom: 8px;
+            line-height: 1.4;
+        }
+
+        p {
+            text-align: center;
+            margin: 5px 0;
+        }
+
+        /* Scrollbar for results if needed */
+        .result-section::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        .result-section::-webkit-scrollbar-thumb {
+            background-color: #ffd54f;
+            border-radius: 10px;
+        }
+
+        /* Responsive */
+        @media (max-width: 900px) {
+            .container {
+                flex-direction: column;
+            }
+            .left, .right {
+                height: 50vh;
+                flex: none;
+                padding: 20px;
+            }
+            button {
+                width: 100%;
+            }
+            /* Hide solar system on small screens for space */
+            .solar-system {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- Solar system line in the middle -->
+        <div class="solar-system" aria-label="Solar system vertical line">
+            <div class="planet sun" title="Sun" aria-label="Sun"></div>
+            <div class="planet mercury" title="Mercury" aria-label="Mercury"></div>
+            <div class="planet venus" title="Venus" aria-label="Venus"></div>
+            <div class="planet earth" title="Earth" aria-label="Earth"></div>
+            <div class="planet mars" title="Mars" aria-label="Mars"></div>
+            <div class="planet jupiter" title="Jupiter" aria-label="Jupiter"></div>
+            <div class="planet saturn" title="Saturn" aria-label="Saturn"></div>
+            <div class="planet uranus" title="Uranus" aria-label="Uranus"></div>
+            <div class="planet neptune" title="Neptune" aria-label="Neptune"></div>
+        </div>
+
+        <!-- Left side (day) -->
+        <div class="left">
+            <div class="content">
+                <h1>Numerology Analysis</h1>
+
+                {% if error %}
+                    <p class="error">{{ error }}</p>
+                {% endif %}
+
+                <form method="POST">
+                    <label>Full Name:<br />
+                        <input type="text" name="name" required value="{{ request.form.get('name', '') }}" />
+                    </label><br />
+                    <label>Day of Birth (DD):<br />
+                        <input type="number" name="day" min="1" max="31" required value="{{ request.form.get('day', '') }}" />
+                    </label><br />
+                    <label>Month of Birth (MM):<br />
+                        <input type="number" name="month" min="1" max="12" required value="{{ request.form.get('month', '') }}" />
+                    </label><br />
+                    <label>Year of Birth (YYYY):<br />
+                        <input type="number" name="year" min="1900" max="2100" required value="{{ request.form.get('year', '') }}" />
+                    </label><br />
+                    <button type="submit">Analyze</button>
+                </form>
+            </div>
+        </div>
+
+        <!-- Right side (night) -->
+        <div class="right">
+            <div id="stars"></div> <!-- Stars container for twinkle effect -->
+
+            <div class="content">
+                {% if result %}
+                <div class="result-section">
+                    <h2>Results for {{ name }}</h2>
+                    <ul>
+                        <li><strong>Mulank (Birth Number):</strong> {{ mulank }} - {{ mulank_meaning }}</li>
+                        <li><strong>Bhagyank (Life Path Number):</strong> {{ bhagyank }} - {{ bhagyank_meaning }}</li>
+                        <li><strong>Name Number:</strong> {{ name_number }} - {{ name_number_meaning }} {% if karmic_debt %} (⚠️ Karmic Debt Number) {% endif %}</li>
+                        <li><strong>Heart’s Desire Number:</strong> {{ heart_desire if heart_desire else 'N/A' }} - {{ heart_desire_meaning if heart_desire_meaning else 'N/A' }}</li>
+                        <li><strong>Personality Number:</strong> {{ personality if personality else 'N/A' }} - {{ personality_meaning if personality_meaning else 'N/A' }}</li>
+                        <li><strong>Birthday Number:</strong> {{ birthday_number }} - {{ birthday_number_meaning }}</li>
+                        <li><strong>Maturity Number:</strong> {{ maturity_number }} - {{ maturity_number_meaning }}</li>
+                        <li><strong>Personal Year:</strong> {{ personal_year }} - {{ personal_year_meaning }}</li>
+                    </ul>
+
+                    <h3>Strong Lo Shu Planes</h3>
+                    <ul>
+                        {% if strong_planes %}
+                            {% for plane in strong_planes %}
+                                <li>{{ plane }}</li>
+                            {% endfor %}
+                        {% else %}
+                            <li>None</li>
+                        {% endif %}
+                    </ul>
+
+                    <h3>Repeating Number Analysis</h3>
+                    <ul>
+                        {% for line in repeating_analysis %}
+                            <li>{{ line }}</li>
+                        {% endfor %}
+                    </ul>
+
+                    <h3>Weak and Missing Numbers Analysis</h3>
+                    <ul>
+                        {% for line in weak_missing %}
+                            <li>{{ line }}</li>
+                        {% endfor %}
+                    </ul>
+
+                    <h3>Decision Making Style</h3>
+                    <p>{{ decision_note }}</p>
+                    <p>Upper Plane digits count: {{ upper_count }}</p>
+                    <p>Lower Plane digits count: {{ lower_count }}</p>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Link JS -->
+    <script src="{{ url_for('static', filename='fn.js') }}"></script>
+</body>
+</html>
